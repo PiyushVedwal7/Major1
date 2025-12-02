@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>YouTube Comment AI</title>
+
+<style>
+body { font-family: Arial; max-width: 600px; margin: 40px auto; }
+input, button { width:100%; padding:10px; margin:8px 0; }
+button { background:#1a73e8; color:white; border:none; cursor:pointer; }
+#output { background:#f4f4f4; padding:12px; white-space:pre-wrap; }
+</style>
+</head>
+
+<body>
+<h2>🎤 YouTube Comment AI</h2>
+
+<input id="url" placeholder="Paste YouTube URL">
+<input id="cmd" placeholder="fetch comments / summarize comments / analyze sentiment">
+<button onclick="send()">Run</button>
+
+<div id="output"></div>
+
+<script>
+function getVideoId(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+
+    // ✅ Standard YouTube URL
+    if (url.searchParams.get("v")) {
+      return url.searchParams.get("v");
+    }
+
+    // ✅ youtu.be short URL
+    if (url.hostname === "youtu.be") {
+      return url.pathname.slice(1);
+    }
+
+    return null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function send() {
+  const output = document.getElementById("output");
+  const command = document.getElementById("cmd").value;
+  const videoId = getVideoId(document.getElementById("url").value);
+
+  if (!videoId) {
+    output.textContent = "❌ Invalid YouTube URL";
+    return;
+  }
+
+  output.textContent = "⏳ Processing...";
+
+  try {
+    const res = await fetch("/command", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        command: command,
+        video_id: videoId
+      })
+    });
+
+    const data = await res.json();
+    console.log("API RESPONSE:", data);
+
+    if (data.error) {
+      output.textContent = "❌ " + data.error;
+      return;
+    }
+
+    output.textContent = data.text;
+
+    if (data.audio) {
+      const audio = new Audio("data:audio/mp3;base64," + data.audio);
+      audio.play();
+    }
+  } catch (err) {
+    output.textContent = "❌ JS Error: " + err;
+  }
+}
+</script>
+
+</body>
+</html>

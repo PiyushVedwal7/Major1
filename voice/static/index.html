@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>YouTube Voice AI</title>
+  <meta charset="utf-8">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 520px;
+      margin: 40px auto;
+    }
+    input, button, textarea {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    textarea {
+      height: 240px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>🎤 YouTube AI Assistant</h2>
+
+<input id="videoUrl" placeholder="Paste YouTube URL" />
+<input id="textCommand" placeholder="Type command (fetch / summarize / sentiment)" />
+
+<div class="row">
+  <button id="sendTextBtn">⌨️ Send Text</button>
+  <button id="micBtn">🎤 Speak</button>
+</div>
+
+<textarea id="output" placeholder="Output..."></textarea>
+
+<script>
+const micBtn = document.getElementById("micBtn");
+const sendTextBtn = document.getElementById("sendTextBtn");
+const output = document.getElementById("output");
+const videoInput = document.getElementById("videoUrl");
+const textCommand = document.getElementById("textCommand");
+
+// ---------------- VOICE SETUP ----------------
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (!SpeechRecognition) {
+  alert("Speech recognition not supported. Use Chrome or Edge.");
+}
+
+const recognition = new SpeechRecognition();
+recognition.lang = "en-US";
+recognition.interimResults = false;
+recognition.continuous = false;
+
+// ---------------- SEND COMMAND ----------------
+async function sendCommand(cmd) {
+  if (!videoInput.value) {
+    output.value = "❌ Paste YouTube URL first.";
+    return;
+  }
+
+  output.value = "⏳ Processing...";
+  try {
+    const res = await fetch("/command", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        command: cmd,
+        video_url: videoInput.value
+      })
+    });
+
+    const data = await res.json();
+    output.value = data.text || JSON.stringify(data, null, 2);
+
+  } catch (err) {
+    output.value = "❌ Backend error";
+    console.error(err);
+  }
+}
+
+// ---------------- TEXT BUTTON ----------------
+sendTextBtn.onclick = () => {
+  const cmd = textCommand.value.trim();
+  if (!cmd) {
+    output.value = "❌ Type a command first";
+    return;
+  }
+  sendCommand(cmd);
+};
+
+// ---------------- MIC BUTTON ----------------
+micBtn.onclick = () => {
+  if (!videoInput.value) {
+    output.value = "❌ Paste YouTube URL first.";
+    return;
+  }
+  output.value = "🎧 Listening... Speak now";
+  recognition.start();
+};
+
+// ---------------- VOICE RESULT ----------------
+recognition.onresult = (e) => {
+  const spoken = e.results[0][0].transcript;
+  output.value = "🗣 You said: " + spoken;
+  sendCommand(spoken);
+};
+
+// ---------------- VOICE ERROR ----------------
+recognition.onerror = (e) => {
+  output.value = "❌ Voice error: " + e.error;
+};
+
+// ---------------- VOICE END ----------------
+recognition.onend = () => {
+  if (output.value.includes("Listening")) {
+    output.value = "❌ No speech detected. Try again.";
+  }
+};
+</script>
+
+</body>
+</html>
